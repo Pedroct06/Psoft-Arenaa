@@ -1,5 +1,12 @@
 package com.psoft.arena.service;
 
+import com.psoft.arena.dto.ResultadoAvaliacaoResponseDTO;
+import com.psoft.arena.exception.ConflitoException;
+import com.psoft.arena.exception.RecursoNaoEncontradoException;
+import com.psoft.arena.model.Avaliacao;
+import com.psoft.arena.repository.AvaliacaoRepository;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.psoft.arena.dto.AcompanhamentoSubmissaoResponseDTO;
 import com.psoft.arena.model.HistoricoSubmissao;
 import com.psoft.arena.model.StatusSubmissao;
@@ -16,12 +23,15 @@ public class AcompanhamentoSubmissaoService {
 
     private final SubmissaoRepository submissaoRepository;
     private final HistoricoSubmissaoRepository historicoRepository;
+    private final AvaliacaoRepository avaliacoes;
 
     public AcompanhamentoSubmissaoService(
             SubmissaoRepository submissaoRepository,
-            HistoricoSubmissaoRepository historicoRepository) {
+            HistoricoSubmissaoRepository historicoRepository,
+            AvaliacaoRepository avaliacoes) {
         this.submissaoRepository = submissaoRepository;
         this.historicoRepository = historicoRepository;
+        this.avaliacoes = avaliacoes;
     }
 
     @Transactional
@@ -62,7 +72,24 @@ public class AcompanhamentoSubmissaoService {
                 + " | Status: " + statusAnterior
                 + " -> " + novoStatus
         );
-    }
+
+        if (novoStatus == StatusSubmissao.CONCLUIDA) {
+                Long estudanteId = submissao.getEstudanteId();
+
+                TransactionSynchronizationManager.registerSynchronization(
+                        new TransactionSynchronization() {
+                                @Override
+                                public void afterCommit() {
+                                System.out.printf(
+                                        "Estudante %d: resultado da submissão %d disponível.%n",
+                                        estudanteId,
+                                        submissaoId
+                                );
+                                }
+                        }
+                );
+        }
+}
 
     @Transactional(readOnly = true)
     public List<HistoricoSubmissao> consultarHistorico(Long submissaoId) {
@@ -90,5 +117,36 @@ public class AcompanhamentoSubmissaoService {
             submissao.getId(),
             submissao.getStatus().name(),
             historico);
+    }
+
+    @Transactional(readOnly = true)
+    public ResultadoAvaliacaoResponseDTO consultarResultado(
+        Long submissaoId,
+        Long estudanteId,
+        Long atividadeId) {
+
+        Submissao submissao = submissaoRepository
+                .findByIdAndEstudanteIdAndAtividadeId(
+                        submissaoId, estudanteId, atividadeId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "Submissão não encontrada."));
+
+        if (submissao.getStatus() != StatusSubmissao.CONCLUIDA) {
+                throw new ConflitoException(
+                        "Resultado indisponível. Situação da submissão: "
+                                + submissao.getStatus());
+        }
+
+        Avaliacao avaliacao = avaliacoes.findBySubmissaoId(submissaoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "Avaliação final não encontrada."));
+
+        return new ResultadoAvaliacaoResponseDTO(
+                submissao.getId(),
+                avaliacao.getNota(),
+                avaliacao.getJustificativa(),
+                avaliacao.getEvidencias(),
+                submissao.getStatus()
+        );
     }
 }
