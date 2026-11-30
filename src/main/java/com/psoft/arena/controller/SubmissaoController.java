@@ -2,6 +2,7 @@ package com.psoft.arena.controller;
 
 import com.psoft.arena.dto.SubmissaoResponseDTO;
 import com.psoft.arena.dto.AcompanhamentoSubmissaoResponseDTO;
+import com.psoft.arena.dto.ResultadoAvaliacaoResponseDTO;
 import com.psoft.arena.service.SubmeterSolucaoService;
 import com.psoft.arena.service.AcompanhamentoSubmissaoService;
 
@@ -71,5 +72,34 @@ public class SubmissaoController {
         return ResponseEntity.ok(
                 acompanhamentoService.consultarAcompanhamento(
                         submissaoId, estudanteId, atividadeId));
+    }
+
+    @Operation(
+        summary = "Consultar o resultado final da própria submissão",
+        responses = {
+        @ApiResponse(
+                responseCode = "200",
+                description = "Resultado disponível.",
+                useReturnTypeSchema = true),
+        @ApiResponse(
+                responseCode = "400",
+                description = "Identificador inválido ou ausente."),
+        @ApiResponse(
+                responseCode = "404",
+                description = "Submissão ou avaliação não encontrada."),
+        @ApiResponse(
+                responseCode = "409",
+                description = "Submissão sem resultado disponível.")
+        }
+        )
+
+    @GetMapping("/{submissaoId}/resultado")
+    public ResultadoAvaliacaoResponseDTO consultarResultado(
+        @PathVariable Long atividadeId,
+        @PathVariable Long submissaoId,
+        @RequestParam Long estudanteId) {
+
+     return acompanhamentoService.consultarResultado(
+        submissaoId, estudanteId, atividadeId);
     }
 }
