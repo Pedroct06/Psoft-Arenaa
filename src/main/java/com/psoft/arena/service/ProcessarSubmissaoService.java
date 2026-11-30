@@ -24,22 +24,43 @@ public class ProcessarSubmissaoService {
         try {
             acompanhamentoService.alterarStatus(
                     submissaoId,
-                    StatusSubmissao.PROCESSANDO
-            );
+                    StatusSubmissao.PROCESSANDO);
 
             avaliacaoService.avaliar(submissaoId);
 
             acompanhamentoService.alterarStatus(
                     submissaoId,
-                    StatusSubmissao.CONCLUIDA
-            );
+                    StatusSubmissao.CONCLUIDA);
         } catch (RuntimeException ex) {
             log.warn("Falha ao processar a submissão {}: {}", submissaoId, ex.getMessage());
+
             try {
                 acompanhamentoService.alterarStatus(
                         submissaoId,
-                        StatusSubmissao.FALHA
-                );
+                        StatusSubmissao.FALHA);
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    public void processarReprocessamento(Long submissaoId) {
+        try {
+            acompanhamentoService.alterarStatusReprocessamento(
+                    submissaoId,
+                    StatusSubmissao.PROCESSANDO);
+
+            avaliacaoService.avaliar(submissaoId);
+
+            acompanhamentoService.alterarStatus(
+                    submissaoId,
+                    StatusSubmissao.CONCLUIDA);
+        } catch (RuntimeException ex) {
+            log.warn("Falha ao reprocessar a submissão {}: {}", submissaoId, ex.getMessage());
+
+            try {
+                acompanhamentoService.alterarStatusReprocessamento(
+                        submissaoId,
+                        StatusSubmissao.FALHA);
             } catch (RuntimeException ignored) {
             }
         }

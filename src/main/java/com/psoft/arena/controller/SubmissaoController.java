@@ -5,16 +5,14 @@ import com.psoft.arena.dto.AcompanhamentoSubmissaoResponseDTO;
 import com.psoft.arena.dto.ResultadoAvaliacaoResponseDTO;
 import com.psoft.arena.service.SubmeterSolucaoService;
 import com.psoft.arena.service.AcompanhamentoSubmissaoService;
-
+import com.psoft.arena.service.ReprocessarSubmissaoService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -27,12 +25,15 @@ public class SubmissaoController {
 
     private final SubmeterSolucaoService submeterSolucaoService;
     private final AcompanhamentoSubmissaoService acompanhamentoService;
+    private final ReprocessarSubmissaoService reprocessarSubmissaoService;
 
     public SubmissaoController(
             SubmeterSolucaoService submeterSolucaoService,
-            AcompanhamentoSubmissaoService acompanhamentoService) {
+            AcompanhamentoSubmissaoService acompanhamentoService,
+            ReprocessarSubmissaoService reprocessarSubmissaoService) {
         this.submeterSolucaoService = submeterSolucaoService;
         this.acompanhamentoService = acompanhamentoService;
+        this.reprocessarSubmissaoService = reprocessarSubmissaoService;
     }
 
     @Operation(summary = "Submeter solução para atividade", responses = {
@@ -75,31 +76,40 @@ public class SubmissaoController {
     }
 
     @Operation(
-        summary = "Consultar o resultado final da própria submissão",
-        responses = {
-        @ApiResponse(
-                responseCode = "200",
-                description = "Resultado disponível.",
-                useReturnTypeSchema = true),
-        @ApiResponse(
-                responseCode = "400",
-                description = "Identificador inválido ou ausente."),
-        @ApiResponse(
-                responseCode = "404",
-                description = "Submissão ou avaliação não encontrada."),
-        @ApiResponse(
-                responseCode = "409",
-                description = "Submissão sem resultado disponível.")
-        }
-        )
-
+            summary = "Consultar o resultado final da própria submissão",
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Resultado disponível.", useReturnTypeSchema = true),
+                    @ApiResponse(responseCode = "400", description = "Identificador inválido ou ausente."),
+                    @ApiResponse(responseCode = "404", description = "Submissão ou avaliação não encontrada."),
+                    @ApiResponse(responseCode = "409", description = "Submissão sem resultado disponível.")
+            })
     @GetMapping("/{submissaoId}/resultado")
     public ResultadoAvaliacaoResponseDTO consultarResultado(
-        @PathVariable Long atividadeId,
-        @PathVariable Long submissaoId,
-        @RequestParam Long estudanteId) {
+            @PathVariable Long atividadeId,
+            @PathVariable Long submissaoId,
+            @RequestParam Long estudanteId) {
+        return acompanhamentoService.consultarResultado(
+                submissaoId, estudanteId, atividadeId);
+    }
 
-     return acompanhamentoService.consultarResultado(
-        submissaoId, estudanteId, atividadeId);
+    @Operation(
+            summary = "Solicitar reprocessamento de uma submissão com falha",
+            responses = {
+                    @ApiResponse(responseCode = "202", description = "Reprocessamento aceito."),
+                    @ApiResponse(responseCode = "400", description = "Identificadores inválidos ou ausentes."),
+                    @ApiResponse(responseCode = "403", description = "Estudante não autorizado."),
+                    @ApiResponse(responseCode = "404", description = "Submissão não encontrada para a atividade."),
+                    @ApiResponse(responseCode = "409", description = "Submissão não está em falha ou já possui avaliação final.")
+            })
+    @PostMapping("/{submissaoId}/reprocessar")
+    public ResponseEntity<Void> reprocessar(
+            @PathVariable Long atividadeId,
+            @PathVariable Long submissaoId,
+            @RequestParam("estudanteId") Long estudanteId) {
+        reprocessarSubmissaoService.executar(
+                atividadeId,
+                submissaoId,
+                estudanteId);
+        return ResponseEntity.accepted().build();
     }
 }
