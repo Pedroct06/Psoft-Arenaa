@@ -20,4 +20,8 @@ public interface AtividadeRepository extends JpaRepository<Atividade, Long> {
     @EntityGraph(attributePaths = {"problema", "estrategia"})
     Optional<Atividade> findParaAvaliacaoById(Long id);
 
+    // US15: carrega turma e seus estudantes para cálculo de desempenho sem LazyInitializationException
+    @EntityGraph(attributePaths = {"turma", "turma.estudantes"})
+    Optional<Atividade> findComTurmaEEstudantesById(Long id);
+
 }
