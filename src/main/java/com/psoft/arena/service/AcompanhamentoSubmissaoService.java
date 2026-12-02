@@ -51,24 +51,29 @@ public class AcompanhamentoSubmissaoService {
 
     @Transactional
     public void alterarStatus(Long submissaoId, StatusSubmissao novoStatus) {
-        Submissao submissao = submissaoRepository.findById(submissaoId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Submissão não encontrada."));
-
-        registrarAlteracaoStatus(submissao, novoStatus);
+        mudarStatus(submissaoId, novoStatus, false);
     }
 
+    // Igual a alterarStatus, mas avisa o estudante de cada estado do reprocessamento (US12)
     @Transactional
     public void alterarStatusReprocessamento(
             Long submissaoId,
             StatusSubmissao novoStatus) {
+        mudarStatus(submissaoId, novoStatus, true);
+    }
+
+    private void mudarStatus(
+            Long submissaoId,
+            StatusSubmissao novoStatus,
+            boolean notificarReprocessamento) {
         Submissao submissao = submissaoRepository.findById(submissaoId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Submissão não encontrada."));
 
         registrarAlteracaoStatus(submissao, novoStatus);
 
-        if (novoStatus != StatusSubmissao.CONCLUIDA) {
+        // CONCLUIDA já gera a notificação de resultado disponível (US11)
+        if (notificarReprocessamento && novoStatus != StatusSubmissao.CONCLUIDA) {
             eventPublisher.publishEvent(
                     new EstadoReprocessamentoAlteradoEvent(
                             submissaoId,

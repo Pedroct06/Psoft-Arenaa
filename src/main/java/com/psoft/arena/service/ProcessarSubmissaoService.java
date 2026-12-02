@@ -21,10 +21,17 @@ public class ProcessarSubmissaoService {
     }
 
     public void processar(Long submissaoId) {
+        executar(submissaoId, false);
+    }
+
+    public void processarReprocessamento(Long submissaoId) {
+        executar(submissaoId, true);
+    }
+
+    
+    private void executar(Long submissaoId, boolean reprocessamento) {
         try {
-            acompanhamentoService.alterarStatus(
-                    submissaoId,
-                    StatusSubmissao.PROCESSANDO);
+            mudarStatus(submissaoId, StatusSubmissao.PROCESSANDO, reprocessamento);
 
             avaliacaoService.avaliar(submissaoId);
 
@@ -35,34 +42,19 @@ public class ProcessarSubmissaoService {
             log.warn("Falha ao processar a submissão {}: {}", submissaoId, ex.getMessage());
 
             try {
-                acompanhamentoService.alterarStatus(
-                        submissaoId,
-                        StatusSubmissao.FALHA);
-            } catch (RuntimeException ignored) {
+                mudarStatus(submissaoId, StatusSubmissao.FALHA, reprocessamento);
+            } catch (RuntimeException erroAoRegistrar) {
+                log.error("Não foi possível registrar a falha da submissão {}: {}",
+                        submissaoId, erroAoRegistrar.getMessage());
             }
         }
     }
 
-    public void processarReprocessamento(Long submissaoId) {
-        try {
-            acompanhamentoService.alterarStatusReprocessamento(
-                    submissaoId,
-                    StatusSubmissao.PROCESSANDO);
-
-            avaliacaoService.avaliar(submissaoId);
-
-            acompanhamentoService.alterarStatus(
-                    submissaoId,
-                    StatusSubmissao.CONCLUIDA);
-        } catch (RuntimeException ex) {
-            log.warn("Falha ao reprocessar a submissão {}: {}", submissaoId, ex.getMessage());
-
-            try {
-                acompanhamentoService.alterarStatusReprocessamento(
-                        submissaoId,
-                        StatusSubmissao.FALHA);
-            } catch (RuntimeException ignored) {
-            }
+    private void mudarStatus(Long submissaoId, StatusSubmissao status, boolean reprocessamento) {
+        if (reprocessamento) {
+            acompanhamentoService.alterarStatusReprocessamento(submissaoId, status);
+        } else {
+            acompanhamentoService.alterarStatus(submissaoId, status);
         }
     }
 }

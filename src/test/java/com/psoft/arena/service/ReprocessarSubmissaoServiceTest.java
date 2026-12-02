@@ -3,11 +3,9 @@ package com.psoft.arena.service;
 import com.psoft.arena.exception.AcessoNegadoException;
 import com.psoft.arena.exception.ConflitoException;
 import com.psoft.arena.exception.RecursoNaoEncontradoException;
-import com.psoft.arena.model.HistoricoSubmissao;
 import com.psoft.arena.model.StatusSubmissao;
 import com.psoft.arena.model.Submissao;
 import com.psoft.arena.repository.AvaliacaoRepository;
-import com.psoft.arena.repository.HistoricoSubmissaoRepository;
 import com.psoft.arena.repository.SubmissaoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,7 +26,7 @@ class ReprocessarSubmissaoServiceTest {
     SubmissaoRepository submissaoRepository;
 
     @Mock
-    HistoricoSubmissaoRepository historicoRepository;
+    AcompanhamentoSubmissaoService acompanhamentoService;
 
     @Mock
     AvaliacaoRepository avaliacaoRepository;
@@ -45,7 +43,7 @@ class ReprocessarSubmissaoServiceTest {
     void configurar() {
         service = new ReprocessarSubmissaoService(
                 submissaoRepository,
-                historicoRepository,
+                acompanhamentoService,
                 avaliacaoRepository,
                 eventPublisher
         );
@@ -62,9 +60,7 @@ class ReprocessarSubmissaoServiceTest {
 
         service.executar(20L, 10L, 3L);
 
-        verify(submissao).alterarStatus(StatusSubmissao.EM_FILA);
-        verify(submissaoRepository).save(submissao);
-        verify(historicoRepository).save(any(HistoricoSubmissao.class));
+        verify(acompanhamentoService).alterarStatus(10L, StatusSubmissao.EM_FILA);
         verify(eventPublisher).publishEvent(
                 new ReprocessamentoSolicitadoEvent(10L, 3L)
         );
@@ -82,8 +78,7 @@ class ReprocessarSubmissaoServiceTest {
                 () -> service.executar(20L, 10L, 3L)
         );
 
-        verify(submissaoRepository, never()).save(any());
-        verify(historicoRepository, never()).save(any());
+        verify(acompanhamentoService, never()).alterarStatus(any(), any());
         verify(eventPublisher, never()).publishEvent(any());
     }
 
@@ -98,7 +93,7 @@ class ReprocessarSubmissaoServiceTest {
                 () -> service.executar(20L, 10L, 3L)
         );
 
-        verify(submissaoRepository, never()).save(any());
+        verify(acompanhamentoService, never()).alterarStatus(any(), any());
         verify(eventPublisher, never()).publishEvent(any());
     }
 
@@ -112,7 +107,7 @@ class ReprocessarSubmissaoServiceTest {
                 () -> service.executar(20L, 10L, 3L)
         );
 
-        verify(submissaoRepository, never()).save(any());
+        verify(acompanhamentoService, never()).alterarStatus(any(), any());
         verify(eventPublisher, never()).publishEvent(any());
     }
 
@@ -130,8 +125,7 @@ class ReprocessarSubmissaoServiceTest {
                 () -> service.executar(20L, 10L, 3L)
         );
 
-        verify(submissaoRepository, never()).save(any());
-        verify(historicoRepository, never()).save(any());
+        verify(acompanhamentoService, never()).alterarStatus(any(), any());
         verify(eventPublisher, never()).publishEvent(any());
     }
 }
