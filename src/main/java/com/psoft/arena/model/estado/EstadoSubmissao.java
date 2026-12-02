@@ -22,6 +22,11 @@ public interface EstadoSubmissao {
         throw transicaoInvalida(StatusSubmissao.FALHA);
     }
 
+
+    default boolean resultadoDisponivel() {
+        return false;
+    }
+
     private IllegalStateException transicaoInvalida(StatusSubmissao destino) {
         return new IllegalStateException(
                 "Transição inválida: " + status() + " para " + destino);

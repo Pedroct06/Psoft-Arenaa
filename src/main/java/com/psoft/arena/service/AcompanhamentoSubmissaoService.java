@@ -152,7 +152,7 @@ public class AcompanhamentoSubmissaoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Submissão não encontrada."));
 
-        if (submissao.getStatus() != StatusSubmissao.CONCLUIDA) {
+        if (!submissao.resultadoDisponivel()) {
             throw new ConflitoException(
                     "Resultado indisponível. Situação da submissão: "
                             + submissao.getStatus());
