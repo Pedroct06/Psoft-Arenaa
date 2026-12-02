@@ -63,4 +63,31 @@ class SubmissaoStatusTest {
                 () -> submissao.alterarStatus(StatusSubmissao.EM_FILA)
         );
     }
+
+    @Test
+    void devePermitirReenfileirarSubmissaoComFalha() {
+        Submissao submissao = new Submissao(1L, 1L, 1, "public class Main {}");
+
+        submissao.alterarStatus(StatusSubmissao.EM_FILA);
+        submissao.alterarStatus(StatusSubmissao.PROCESSANDO);
+        submissao.alterarStatus(StatusSubmissao.FALHA);
+
+        submissao.alterarStatus(StatusSubmissao.EM_FILA);
+
+        assertEquals(StatusSubmissao.EM_FILA, submissao.getStatus());
+    }
+
+    @Test
+    void naoDevePermitirPularDaFalhaDiretamenteParaProcessando() {
+        Submissao submissao = new Submissao(1L, 1L, 1, "public class Main {}");
+
+        submissao.alterarStatus(StatusSubmissao.EM_FILA);
+        submissao.alterarStatus(StatusSubmissao.PROCESSANDO);
+        submissao.alterarStatus(StatusSubmissao.FALHA);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> submissao.alterarStatus(StatusSubmissao.PROCESSANDO)
+        );
+    }
 }
