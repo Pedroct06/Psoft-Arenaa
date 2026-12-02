@@ -55,17 +55,43 @@ public class AcompanhamentoSubmissaoService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Submissão não encontrada."));
 
+        registrarAlteracaoStatus(submissao, novoStatus);
+    }
+
+    @Transactional
+    public void alterarStatusReprocessamento(
+            Long submissaoId,
+            StatusSubmissao novoStatus) {
+        Submissao submissao = submissaoRepository.findById(submissaoId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Submissão não encontrada."));
+
+        registrarAlteracaoStatus(submissao, novoStatus);
+
+        if (novoStatus != StatusSubmissao.CONCLUIDA) {
+            eventPublisher.publishEvent(
+                    new EstadoReprocessamentoAlteradoEvent(
+                            submissaoId,
+                            submissao.getEstudanteId(),
+                            novoStatus));
+        }
+    }
+
+    private void registrarAlteracaoStatus(
+            Submissao submissao,
+            StatusSubmissao novoStatus) {
         StatusSubmissao statusAnterior = submissao.getStatus();
+
         submissao.alterarStatus(novoStatus);
         submissaoRepository.save(submissao);
 
         historicoRepository.save(new HistoricoSubmissao(
-                submissaoId,
+                submissao.getId(),
                 statusAnterior,
                 novoStatus));
 
         System.out.println(
-                "Submissão " + submissaoId
+                "Submissão " + submissao.getId()
                         + " | Estudante " + submissao.getEstudanteId()
                         + " | Status: " + statusAnterior
                         + " -> " + novoStatus);
@@ -73,7 +99,7 @@ public class AcompanhamentoSubmissaoService {
         if (novoStatus == StatusSubmissao.CONCLUIDA) {
             eventPublisher.publishEvent(
                     new ResultadoAvaliacaoDisponivelEvent(
-                            submissaoId,
+                            submissao.getId(),
                             submissao.getEstudanteId()));
         }
     }
@@ -85,7 +111,9 @@ public class AcompanhamentoSubmissaoService {
 
     @Transactional(readOnly = true)
     public AcompanhamentoSubmissaoResponseDTO consultarAcompanhamento(
-            Long submissaoId, Long estudanteId, Long atividadeId) {
+            Long submissaoId,
+            Long estudanteId,
+            Long atividadeId) {
         Submissao submissao = submissaoRepository
                 .findByIdAndEstudanteIdAndAtividadeId(
                         submissaoId, estudanteId, atividadeId)
@@ -95,7 +123,8 @@ public class AcompanhamentoSubmissaoService {
         List<AcompanhamentoSubmissaoResponseDTO.HistoricoStatusResponseDTO> historico =
                 consultarHistorico(submissaoId).stream()
                         .map(item -> new AcompanhamentoSubmissaoResponseDTO.HistoricoStatusResponseDTO(
-                                item.getStatusAnterior() == null ? null
+                                item.getStatusAnterior() == null
+                                        ? null
                                         : item.getStatusAnterior().name(),
                                 item.getStatusNovo().name(),
                                 item.getDataHora()))
@@ -118,7 +147,7 @@ public class AcompanhamentoSubmissaoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Submissão não encontrada."));
 
-        if (submissao.getStatus() != StatusSubmissao.CONCLUIDA) {
+        if (!submissao.resultadoDisponivel()) {
             throw new ConflitoException(
                     "Resultado indisponível. Situação da submissão: "
                             + submissao.getStatus());
