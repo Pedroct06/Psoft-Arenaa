@@ -121,7 +121,7 @@ class DesempenhoAtividadeServiceTest {
     void recusaConsultaQuandoAtividadeNaoExiste() {
         when(atividadeRepository.findComTurmaEEstudantesById(10L)).thenReturn(Optional.empty());
 
-        assertThrows(RecursoNaoEncontradoException.class, () -> service.consultarDesempenho(10L));
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.consultarDesempenho(10L, "Prof"));
         verifyNoInteractions(submissaoRepository, avaliacaoRepository);
     }
 
@@ -140,8 +140,8 @@ class DesempenhoAtividadeServiceTest {
 
         when(atividadeRepository.findComTurmaEEstudantesById(11L)).thenReturn(Optional.of(aberta));
 
-        assertThrows(ConflitoException.class, () -> service.consultarDesempenho(11L));
-        assertThrows(ConflitoException.class, () -> service.consultarDesempenhoEstudante(11L, 1L));
+        assertThrows(ConflitoException.class, () -> service.consultarDesempenho(11L, "Prof"));
+        assertThrows(ConflitoException.class, () -> service.consultarDesempenhoEstudante(11L, 1L, "Prof"));
         verifyNoInteractions(submissaoRepository, avaliacaoRepository);
     }
 
@@ -161,7 +161,7 @@ class DesempenhoAtividadeServiceTest {
         when(avaliacaoRepository.findBySubmissaoIdIn(anyCollection()))
                 .thenReturn(List.of(avAnaV1, avAnaV2, avBiaV1));
 
-        DesempenhoAtividadeResponseDTO desempenho = service.consultarDesempenho(10L);
+        DesempenhoAtividadeResponseDTO desempenho = service.consultarDesempenho(10L, "Prof");
 
         assertEquals(10L, desempenho.atividadeId());
         assertEquals("Ativ 1", desempenho.tituloAtividade());
@@ -207,7 +207,7 @@ class DesempenhoAtividadeServiceTest {
         when(submissaoRepository.findByAtividadeIdOrderByVersaoAsc(10L)).thenReturn(List.of(anaFalha));
         when(avaliacaoRepository.findBySubmissaoIdIn(anyCollection())).thenReturn(List.of());
 
-        DesempenhoAtividadeResponseDTO desempenho = service.consultarDesempenho(10L);
+        DesempenhoAtividadeResponseDTO desempenho = service.consultarDesempenho(10L, "Prof");
 
         assertEquals(3, desempenho.quantidadeEstudantes());
         assertEquals(1, desempenho.quantidadeEstudantesComSubmissao());
@@ -235,7 +235,7 @@ class DesempenhoAtividadeServiceTest {
                 .thenReturn(List.of(anaV1, anaV2));
         when(avaliacaoRepository.findBySubmissaoIdIn(anyCollection())).thenReturn(List.of(avAnaV1));
 
-        DesempenhoEstudanteResponseDTO dAna = service.consultarDesempenhoEstudante(10L, 1L);
+        DesempenhoEstudanteResponseDTO dAna = service.consultarDesempenhoEstudante(10L, 1L, "Prof");
 
         assertEquals(2, dAna.quantidadeSubmissoes());
         assertEquals(1, dAna.versaoAvaliada());
@@ -259,7 +259,7 @@ class DesempenhoAtividadeServiceTest {
                 criarAvaliacao(103L, 8.5, "Bom", List.of("E3"))
         ));
 
-        DesempenhoAtividadeResponseDTO desempenho = service.consultarDesempenho(10L);
+        DesempenhoAtividadeResponseDTO desempenho = service.consultarDesempenho(10L, "Prof");
 
         assertEquals(9.17, desempenho.mediaNotas());
         assertEquals(10.0, desempenho.maiorNota());
@@ -276,14 +276,14 @@ class DesempenhoAtividadeServiceTest {
                 .thenReturn(List.of(s1));
         when(avaliacaoRepository.findBySubmissaoIdIn(anyCollection())).thenReturn(List.of(av));
 
-        DesempenhoEstudanteResponseDTO dto = service.consultarDesempenhoEstudantePorMatricula(10L, " 2026002 ");
+        DesempenhoEstudanteResponseDTO dto = service.consultarDesempenhoEstudantePorMatricula(10L, " 2026002 ", "Prof");
         assertEquals("Bia", dto.nome());
         assertEquals(7.5, dto.nota());
         assertEquals(List.of("Baixo acoplamento"), dto.resultadoAvaliacao().getEvidencias());
 
         assertThrows(RecursoNaoEncontradoException.class,
-                () -> service.consultarDesempenhoEstudante(10L, foraDaTurma.getId()));
+                () -> service.consultarDesempenhoEstudante(10L, foraDaTurma.getId(), "Prof"));
         assertThrows(RecursoNaoEncontradoException.class,
-                () -> service.consultarDesempenhoEstudantePorMatricula(10L, foraDaTurma.getMatricula()));
+                () -> service.consultarDesempenhoEstudantePorMatricula(10L, foraDaTurma.getMatricula(), "Prof"));
     }
 }
