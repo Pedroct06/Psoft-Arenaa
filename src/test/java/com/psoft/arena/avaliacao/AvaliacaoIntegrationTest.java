@@ -250,7 +250,7 @@ class AvaliacaoIntegrationTest {
                         "/api/atividades/" + atividade.getId()
                                 + "/submissoes/" + submissaoId + "/reprocessar"
                 )
-                        .param("estudanteId", ana.getId().toString()))
+                        .param("professor", "Prof"))
                 .andExpect(status().isAccepted());
 
         long limite = System.currentTimeMillis() + 10_000;

@@ -96,20 +96,20 @@ public class SubmissaoController {
             summary = "Solicitar reprocessamento de uma submissão com falha",
             responses = {
                     @ApiResponse(responseCode = "202", description = "Reprocessamento aceito."),
-                    @ApiResponse(responseCode = "400", description = "Identificadores inválidos ou ausentes."),
-                    @ApiResponse(responseCode = "403", description = "Estudante não autorizado."),
-                    @ApiResponse(responseCode = "404", description = "Submissão não encontrada para a atividade."),
+                    @ApiResponse(responseCode = "400", description = "Professor ausente ou identificadores inválidos."),
+                    @ApiResponse(responseCode = "403", description = "O professor não é responsável pela turma da atividade."),
+                    @ApiResponse(responseCode = "404", description = "Atividade ou submissão não encontrada."),
                     @ApiResponse(responseCode = "409", description = "Submissão não está em falha ou já possui avaliação final.")
             })
     @PostMapping("/{submissaoId}/reprocessar")
     public ResponseEntity<Void> reprocessar(
             @PathVariable Long atividadeId,
             @PathVariable Long submissaoId,
-            @RequestParam("estudanteId") Long estudanteId) {
+            @RequestParam("professor") String professor) {
         reprocessarSubmissaoService.executar(
                 atividadeId,
                 submissaoId,
-                estudanteId);
+                professor);
         return ResponseEntity.accepted().build();
     }
 }
