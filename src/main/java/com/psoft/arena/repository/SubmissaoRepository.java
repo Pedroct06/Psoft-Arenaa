@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,6 +19,10 @@ public interface SubmissaoRepository extends JpaRepository<Submissao, Long> {
     List<Submissao> findByEstudanteIdAndAtividadeIdOrderByVersaoAsc(Long estudanteId, Long atividadeId);
 
     List<Submissao> findByAtividadeIdOrderByVersaoAsc(Long atividadeId);
+
+    // US16: submissões do estudante em várias atividades de uma vez
+    List<Submissao> findByEstudanteIdAndAtividadeIdInOrderByVersaoAsc(
+            Long estudanteId, Collection<Long> atividadeIds);
 
     Optional<Submissao> findByIdAndEstudanteIdAndAtividadeId(Long id, Long estudanteId, Long atividadeId);
 

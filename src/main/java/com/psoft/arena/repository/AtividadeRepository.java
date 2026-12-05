@@ -12,6 +12,9 @@ public interface AtividadeRepository extends JpaRepository<Atividade, Long> {
 
     List<Atividade> findByTurmaEstudantesMatriculaOrderByPrazoSubmissaoAsc(String matricula);
 
+    // US16: atividades de uma turma, pelo prazo (id desempata)
+    List<Atividade> findByTurmaIdOrderByPrazoSubmissaoAscIdAsc(Long turmaId);
+
     // Carrega a turma junto: o histórico do estudante mostra o código e o nome da turma
     @EntityGraph(attributePaths = {"turma"})
     List<Atividade> findByIdIn(Collection<Long> ids);
