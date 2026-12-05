@@ -50,4 +50,6 @@ public interface SubmissaoRepository extends JpaRepository<Submissao, Long> {
             @Param("id") Long id,
             @Param("atividadeId") Long atividadeId
     );
+
+    List<Submissao> findByAtividadeIdIn(Collection<Long> atividadeIds);
 }
