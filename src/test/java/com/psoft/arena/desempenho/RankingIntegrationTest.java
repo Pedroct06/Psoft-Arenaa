@@ -108,16 +108,136 @@ class RankingIntegrationTest {
     }
 
     @Test
-    void validaSolicitanteNosDoisRankings() throws Exception {
-        for (String rota : List.of("/api/atividades/" + ativ1.getId() + "/ranking",
-                "/api/turmas/" + turma.getId() + "/ranking")) {
-            mvc.perform(get(rota)).andExpect(status().isBadRequest());
-            mvc.perform(get(rota).param("professor", "Prof").param("estudanteId", ana.getId().toString()))
-                    .andExpect(status().isBadRequest());
-            mvc.perform(get(rota).param("professor", "Outro")).andExpect(status().isForbidden());
-            mvc.perform(get(rota).param("estudanteId", "-1")).andExpect(status().isForbidden());
-            mvc.perform(get(rota).param("professor", "Prof")).andExpect(status().isOk());
-            mvc.perform(get(rota).param("estudanteId", bia.getId().toString())).andExpect(status().isOk());
-        }
+void validaSolicitanteNosDoisRankings() throws Exception {
+
+    for (String rota : rotasRanking()) {
+
+        mvc.perform(get(rota))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(get(rota)
+                .param("professor", "Prof")
+                .param("estudanteId", ana.getId().toString()))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(get(rota)
+                .param("professor", "Outro"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(get(rota)
+                .param("estudanteId", "-1"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(get(rota)
+                .param("professor", "Prof"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get(rota)
+                .param("estudanteId", bia.getId().toString()))
+                .andExpect(status().isOk());
     }
+}
+    private List<String> rotasRanking() {
+    return List.of(
+            "/api/atividades/" + ativ1.getId() + "/ranking",
+            "/api/turmas/" + turma.getId() + "/ranking");
+}
+@Test
+void estudanteDeOutraTurmaRecebe403NosDoisRankings()
+        throws Exception {
+
+    Estudante carla = estudantes.save(
+            new Estudante(
+                    "Carla",
+                    UUID.randomUUID().toString(),
+                    "carla@x.com"));
+
+    Turma outra = new Turma(
+            "Psoft B",
+            UUID.randomUUID().toString(),
+            "2026.2",
+            "Outro");
+
+    outra.adicionarEstudante(carla);
+    turmas.save(outra);
+
+    for (String rota : rotasRanking()) {
+
+        mvc.perform(get(rota)
+                .param("estudanteId", carla.getId().toString()))
+                .andExpect(status().isForbidden());
+    }
+}
+@Test
+void turmaInexistenteRetorna404() throws Exception {
+
+    mvc.perform(get(
+            "/api/turmas/{id}/ranking",
+            Long.MAX_VALUE)
+            .param("professor", "Prof"))
+            .andExpect(status().isNotFound());
+}
+@Test
+void atividadeInexistenteRetorna404() throws Exception {
+
+    mvc.perform(get(
+            "/api/atividades/{id}/ranking",
+            Long.MAX_VALUE)
+            .param("professor", "Prof"))
+            .andExpect(status().isNotFound());
+}
+@Test
+void empateEmSegundoLugarMantemQuartaPosicaoNosDoisRankings()
+        throws Exception {
+
+    Estudante caio = estudantes.save(
+            new Estudante(
+                    "Caio",
+                    UUID.randomUUID().toString(),
+                    "caio@x.com"));
+
+    Estudante duda = estudantes.save(
+            new Estudante(
+                    "Duda",
+                    UUID.randomUUID().toString(),
+                    "duda@x.com"));
+
+    turma.adicionarEstudante(caio);
+    turma.adicionarEstudante(duda);
+    turmas.save(turma);
+
+    concluirComNota(salvar(ana, ativ1, 1), 10);
+    concluirComNota(salvar(bia, ativ1, 1), 8);
+    concluirComNota(salvar(caio, ativ1, 1), 8);
+    concluirComNota(salvar(duda, ativ1, 1), 6);
+
+    for (String rota : rotasRanking()) {
+
+        mvc.perform(get(rota)
+                .param("professor", "Prof"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(4))
+                .andExpect(jsonPath("$[0].posicao").value(1))
+                .andExpect(jsonPath("$[1].posicao").value(2))
+                .andExpect(jsonPath("$[2].posicao").value(2))
+                .andExpect(jsonPath("$[3].posicao").value(4))
+                .andExpect(jsonPath("$[1].nome").value("Bia"))
+                .andExpect(jsonPath("$[2].nome").value("Caio"));
+    }
+}
+@Test
+void professorVazioOuComEspacosRetorna400()
+        throws Exception {
+
+    for (String rota : rotasRanking()) {
+
+        mvc.perform(get(rota)
+                .param("professor", ""))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(get(rota)
+                .param("professor", "   "))
+                .andExpect(status().isBadRequest());
+    }
+}
 }
