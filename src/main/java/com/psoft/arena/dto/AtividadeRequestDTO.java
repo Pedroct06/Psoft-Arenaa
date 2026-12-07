@@ -1,7 +1,9 @@
 package com.psoft.arena.dto;
 
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.time.OffsetDateTime;
 
 public record AtividadeRequestDTO(
@@ -11,4 +13,5 @@ public record AtividadeRequestDTO(
         @NotBlank String codigoTurma,
         @NotNull @Positive Long problemaId,
         @NotNull @Positive Long estrategiaId,
-        @NotNull @Valid ConfiguracaoLlmRequestDTO llm) { }
+        @NotNull @Positive Long modeloPadraoId) {
+}

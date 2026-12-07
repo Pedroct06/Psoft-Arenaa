@@ -1,7 +1,6 @@
 package com.psoft.arena.repository;
 
 import com.psoft.arena.model.Atividade;
-
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -19,12 +18,20 @@ public interface AtividadeRepository extends JpaRepository<Atividade, Long> {
     @EntityGraph(attributePaths = {"turma"})
     List<Atividade> findByIdIn(Collection<Long> ids);
 
-    // Já traz problema e estratégia, senão dá LazyInitializationException na thread da fila
-    @EntityGraph(attributePaths = {"problema", "estrategia"})
+    // Já traz problema, estratégia e os modelos, senão dá LazyInitializationException na thread da fila
+    @EntityGraph(attributePaths = {
+            "problema",
+            "estrategia",
+            "modeloPadrao",
+            "modelosAdicionais"
+    })
     Optional<Atividade> findParaAvaliacaoById(Long id);
 
     // US15: carrega turma e seus estudantes para cálculo de desempenho sem LazyInitializationException
     @EntityGraph(attributePaths = {"turma", "turma.estudantes"})
     Optional<Atividade> findComTurmaEEstudantesById(Long id);
 
+    boolean existsByModeloPadrao_Id(Long modeloId);
+
+    boolean existsByModelosAdicionais_Id(Long modeloId);
 }
