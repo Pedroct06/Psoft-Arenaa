@@ -38,6 +38,8 @@ public class Atividade {
     @JoinColumn(name = "estrategia_id", nullable = false)
     private Estrategia estrategia;
 
+    // Ficou para as atividades criadas antes da US18, que não têm modeloPadrao.
+    // Nas novas, quem vale é o modeloPadrao (ver getConfiguracaoLlm).
     @Embedded
     private ConfiguracaoLlm configuracaoLlm;
 
@@ -78,6 +80,7 @@ public class Atividade {
         this.modeloPadrao = modeloPadrao;
     }
 
+    // só aceita submissão se estiver aberta e o prazo não tiver vencido.
     public boolean aceitaSubmissoes(OffsetDateTime agora) {
         return isAberta() && !agora.isAfter(prazoSubmissao);
     }
@@ -86,8 +89,16 @@ public class Atividade {
         status = StatusAtividade.CONCLUIDA;
     }
 
+    public boolean ehModeloPadrao(Long modeloId) {
+        return modeloPadrao != null && modeloPadrao.getId().equals(modeloId);
+    }
+
+    public boolean possuiModeloAdicional(Long modeloId) {
+        return modelosAdicionais.stream().anyMatch(modelo -> modelo.getId().equals(modeloId));
+    }
+
     public void adicionarModeloAdicional(ModeloLlm modelo) {
-        if (modeloPadrao != null && modeloPadrao.getId().equals(modelo.getId())) {
+        if (ehModeloPadrao(modelo.getId())) {
             throw new IllegalArgumentException("O modelo padrão já está associado à atividade.");
         }
         modelosAdicionais.add(modelo);

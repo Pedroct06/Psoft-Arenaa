@@ -55,6 +55,13 @@ public class AtividadeService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Modelo LLM com ID " + modeloId + " não encontrado."));
 
+        if (atividade.ehModeloPadrao(modeloId)) {
+            throw new ConflitoException("O modelo padrão já está associado à atividade.");
+        }
+        if (atividade.possuiModeloAdicional(modeloId)) {
+            throw new ConflitoException("O modelo já está associado à atividade como adicional.");
+        }
+
         atividade.adicionarModeloAdicional(modelo);
         repository.save(atividade);
     }
@@ -62,6 +69,10 @@ public class AtividadeService {
     @Transactional
     public void removerModeloAdicional(Long atividadeId, Long modeloId) {
         Atividade atividade = carregar(atividadeId);
+        if (!atividade.possuiModeloAdicional(modeloId)) {
+            throw new RecursoNaoEncontradoException(
+                    "Modelo LLM com ID " + modeloId + " não está associado à atividade como adicional.");
+        }
         atividade.removerModeloAdicional(modeloId);
         repository.save(atividade);
     }

@@ -205,7 +205,30 @@ class AtividadeIntegrationTest {
         long atividadeId = id(criar());
 
         mvc.perform(post("/atividades/" + atividadeId + "/modelos-llm/" + modelo.getId()))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isConflict());
+    }
+
+    @Test void rejeitaAssociarOMesmoModeloAdicionalDuasVezes() throws Exception {
+        long atividadeId = id(criar());
+        ModeloLlm adicional = modelos.save(new ModeloLlm(
+                "modelo-adicional",
+                "https://api.adicional.com/v1",
+                criptografia.criptografar("chave-adicional")));
+
+        mvc.perform(post("/atividades/" + atividadeId + "/modelos-llm/" + adicional.getId()))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/atividades/" + atividadeId + "/modelos-llm/" + adicional.getId()))
+                .andExpect(status().isConflict());
+
+        mvc.perform(get("/atividades/" + atividadeId))
+                .andExpect(jsonPath("$.modelosAdicionais.length()").value(1));
+    }
+
+    @Test void removerModeloQueNaoEstaAssociadoRetorna404() throws Exception {
+        long atividadeId = id(criar());
+
+        mvc.perform(delete("/atividades/" + atividadeId + "/modelos-llm/" + modelo.getId()))
+                .andExpect(status().isNotFound());
     }
 
     @Test void removeAssociacaoSemExcluirCadastroGlobal() throws Exception {

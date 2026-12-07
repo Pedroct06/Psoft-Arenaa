@@ -23,11 +23,11 @@ public class AtividadeController {
     }
 
     @PostMapping
-    @Operation(summary = "Criar atividade aberta", description = "Requer turma ativa, problema ativo e estratégia existente. A chave do LLM nunca é devolvida.",
+    @Operation(summary = "Criar atividade aberta", description = "Requer turma ativa, problema ativo, estratégia existente e um modelo LLM já cadastrado em /modelos-llm, informado em modeloPadraoId.",
         responses = {
         @ApiResponse(responseCode = "201", description = "Atividade criada.", useReturnTypeSchema = true),
-        @ApiResponse(responseCode = "400", description = "Dados da atividade ou URL da API inválidos.", content = @Content),
-        @ApiResponse(responseCode = "404", description = "Turma, problema ou estratégia não encontrada.", content = @Content),
+        @ApiResponse(responseCode = "400", description = "Dados da atividade inválidos.", content = @Content),
+        @ApiResponse(responseCode = "404", description = "Turma, problema, estratégia ou modelo LLM não encontrado.", content = @Content),
         @ApiResponse(responseCode = "409", description = "A turma está encerrada ou o problema está inativo.", content = @Content)})
     public ResponseEntity<AtividadeResponseDTO> cadastrar(@Valid @RequestBody AtividadeRequestDTO dto) {
         AtividadeResponseDTO resposta = service.cadastrar(dto);
@@ -54,7 +54,7 @@ public class AtividadeController {
     @Operation(summary = "Adicionar modelo LLM adicional à atividade", responses = {
         @ApiResponse(responseCode = "204", description = "Modelo associado à atividade."),
         @ApiResponse(responseCode = "404", description = "Atividade ou modelo não encontrado.", content = @Content),
-        @ApiResponse(responseCode = "400", description = "O modelo padrão não pode ser adicionado novamente.", content = @Content)})
+        @ApiResponse(responseCode = "409", description = "O modelo já está associado à atividade, como padrão ou adicional.", content = @Content)})
     public ResponseEntity<Void> adicionarModeloAdicional(
             @PathVariable Long id, @PathVariable Long modeloId) {
         service.adicionarModeloAdicional(id, modeloId);
@@ -64,8 +64,7 @@ public class AtividadeController {
     @DeleteMapping("/{id}/modelos-llm/{modeloId}")
     @Operation(summary = "Remover modelo LLM adicional da atividade", responses = {
         @ApiResponse(responseCode = "204", description = "Associação removida."),
-        @ApiResponse(responseCode = "404", description = "Atividade não encontrada.", content = @Content),
-        @ApiResponse(responseCode = "400", description = "Modelo não está associado como adicional.", content = @Content)})
+        @ApiResponse(responseCode = "404", description = "Atividade não encontrada ou modelo não associado como adicional.", content = @Content)})
     public ResponseEntity<Void> removerModeloAdicional(
             @PathVariable Long id, @PathVariable Long modeloId) {
         service.removerModeloAdicional(id, modeloId);
