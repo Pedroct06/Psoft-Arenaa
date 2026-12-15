@@ -8,20 +8,18 @@ import com.psoft.arena.exception.RecursoNaoEncontradoException;
 import com.psoft.arena.model.Atividade;
 import com.psoft.arena.model.Avaliacao;
 import com.psoft.arena.model.Estudante;
-import com.psoft.arena.model.StatusSubmissao;
 import com.psoft.arena.model.Submissao;
 import com.psoft.arena.repository.AtividadeRepository;
 import com.psoft.arena.repository.AvaliacaoRepository;
 import com.psoft.arena.repository.SubmissaoRepository;
+import com.psoft.arena.service.desempenho.EstatisticasNotas;
+import com.psoft.arena.service.desempenho.ResumoEstudanteAtividade;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.psoft.arena.exception.AcessoNegadoException;
 import java.util.Set;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.Comparator;
-import java.util.DoubleSummaryStatistics;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -82,24 +80,8 @@ public class DesempenhoAtividadeService {
                                                 && avaliacoesPorSubmissao.containsKey(submissao.getId()))
                                 .count();
 
-                List<Double> notasFinais = desempenhos.stream()
-                                .map(DesempenhoEstudanteResponseDTO::nota)
-                                .filter(Objects::nonNull)
-                                .toList();
-
-                Double mediaNotas = null;
-                Double maiorNota = null;
-                Double menorNota = null;
-
-                if (!notasFinais.isEmpty()) {
-                        DoubleSummaryStatistics stats = notasFinais.stream()
-                                        .mapToDouble(Double::doubleValue)
-                                        .summaryStatistics();
-
-                        mediaNotas = arredondar(stats.getAverage());
-                        maiorNota = stats.getMax();
-                        menorNota = stats.getMin();
-                }
+                EstatisticasNotas estatisticas = EstatisticasNotas.de(
+                                desempenhos.stream().map(DesempenhoEstudanteResponseDTO::nota).toList());
 
                 return new DesempenhoAtividadeResponseDTO(
                                 atividade.getId(),
@@ -110,9 +92,9 @@ public class DesempenhoAtividadeService {
                                 estudantesTurma.size(),
                                 quantidadeEstudantesComSubmissao,
                                 quantidadeAvaliacoesConcluidas,
-                                mediaNotas,
-                                maiorNota,
-                                menorNota,
+                                estatisticas.media(),
+                                estatisticas.maior(),
+                                estatisticas.menor(),
                                 desempenhos);
         }
 
@@ -198,58 +180,32 @@ public class DesempenhoAtividadeService {
                         Estudante estudante,
                         List<Submissao> submissoes,
                         Map<Long, Avaliacao> avaliacoesPorSubmissao) {
-                boolean realizouSubmissao = !submissoes.isEmpty();
-                int quantidadeSubmissoes = submissoes.size();
+                // A regra da nota final do estudante na atividade fica em ResumoEstudanteAtividade
+                ResumoEstudanteAtividade resumo = ResumoEstudanteAtividade.de(submissoes, avaliacoesPorSubmissao);
 
-                StatusSubmissao statusUltimaSubmissao = submissoes.stream()
-                                .max(Comparator.comparingInt(Submissao::getVersao))
-                                .map(Submissao::getStatus)
-                                .orElse(null);
-
-                Submissao ultimaAvaliada = submissoes.stream()
-                                .filter(s -> s.resultadoDisponivel() && avaliacoesPorSubmissao.containsKey(s.getId()))
-                                .max(Comparator.comparingInt(Submissao::getVersao))
-                                .orElse(null);
-
-                if (ultimaAvaliada == null) {
-                        return new DesempenhoEstudanteResponseDTO(
-                                        estudante.getId(),
-                                        estudante.getNome(),
-                                        estudante.getMatricula(),
-                                        estudante.getEmail(),
-                                        realizouSubmissao,
-                                        quantidadeSubmissoes,
-                                        null,
-                                        statusUltimaSubmissao,
-                                        false,
-                                        null,
-                                        null);
+                ResultadoAvaliacaoResponseDTO resultado = null;
+                if (resumo.avaliacaoConcluida()) {
+                        Avaliacao avaliacao = resumo.avaliacao();
+                        resultado = new ResultadoAvaliacaoResponseDTO(
+                                        resumo.submissaoAvaliada().getId(),
+                                        avaliacao.getNota(),
+                                        avaliacao.getJustificativa(),
+                                        avaliacao.getEvidencias(),
+                                        resumo.submissaoAvaliada().getStatus());
                 }
-
-                Avaliacao avaliacao = avaliacoesPorSubmissao.get(ultimaAvaliada.getId());
-                ResultadoAvaliacaoResponseDTO resultado = new ResultadoAvaliacaoResponseDTO(
-                                ultimaAvaliada.getId(),
-                                avaliacao.getNota(),
-                                avaliacao.getJustificativa(),
-                                avaliacao.getEvidencias(),
-                                ultimaAvaliada.getStatus());
 
                 return new DesempenhoEstudanteResponseDTO(
                                 estudante.getId(),
                                 estudante.getNome(),
                                 estudante.getMatricula(),
                                 estudante.getEmail(),
-                                realizouSubmissao,
-                                quantidadeSubmissoes,
-                                ultimaAvaliada.getVersao(),
-                                statusUltimaSubmissao,
-                                true,
-                                avaliacao.getNota(),
+                                resumo.realizouSubmissao(),
+                                resumo.quantidadeSubmissoes(),
+                                resumo.versaoAvaliada(),
+                                resumo.statusUltimaSubmissao(),
+                                resumo.avaliacaoConcluida(),
+                                resumo.notaFinal(),
                                 resultado);
-        }
-
-        private static double arredondar(double valor) {
-                return BigDecimal.valueOf(valor).setScale(2, RoundingMode.HALF_UP).doubleValue();
         }
 
         private DesempenhoEstudanteResponseDTO consultarDesempenhoDoEstudante(

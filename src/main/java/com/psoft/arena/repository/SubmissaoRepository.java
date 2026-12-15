@@ -20,6 +20,10 @@ public interface SubmissaoRepository extends JpaRepository<Submissao, Long> {
 
     List<Submissao> findByAtividadeIdOrderByVersaoAsc(Long atividadeId);
 
+    // US16: submissões do estudante em várias atividades de uma vez
+    List<Submissao> findByEstudanteIdAndAtividadeIdInOrderByVersaoAsc(
+            Long estudanteId, Collection<Long> atividadeIds);
+
     Optional<Submissao> findByIdAndEstudanteIdAndAtividadeId(Long id, Long estudanteId, Long atividadeId);
 
     List<Submissao> findByStatus(StatusSubmissao status);
@@ -46,5 +50,8 @@ public interface SubmissaoRepository extends JpaRepository<Submissao, Long> {
     @Query("SELECT s FROM Submissao s WHERE s.id = :id AND s.atividadeId = :atividadeId")
     Optional<Submissao> buscarParaReprocessamento(
             @Param("id") Long id,
-            @Param("atividadeId") Long atividadeId);
+            @Param("atividadeId") Long atividadeId
+    );
+
+    List<Submissao> findByAtividadeIdIn(Collection<Long> atividadeIds);
 }
