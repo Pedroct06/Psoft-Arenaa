@@ -73,10 +73,6 @@ public class Turma {
         return this.status == StatusTurma.ATIVA;
     }
 
-    public boolean ehResponsavel(String professor) {
-        return professor != null && professorResponsavel.equalsIgnoreCase(professor.trim());
-    }
-
     public boolean possuiEstudante(Estudante estudante) {
         return estudantes.stream().anyMatch(e -> e.getMatricula().equals(estudante.getMatricula()));
     }
