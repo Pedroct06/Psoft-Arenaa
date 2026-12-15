@@ -5,6 +5,7 @@ import com.psoft.arena.model.*;
 import com.psoft.arena.repository.*;
 import com.psoft.arena.service.llm.ClienteLlm;
 import com.psoft.arena.service.llm.RespostaLlm;
+import com.psoft.arena.service.CriptografiaService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,6 +68,12 @@ class AvaliacaoIntegrationTest {
 
     @Autowired
     NotificacaoRepository notificacoes;
+
+    @Autowired
+    ModeloLlmRepository modelos;
+
+    @Autowired
+    CriptografiaService criptografia;
 
     @MockBean
     ClienteLlm clienteLlm;
@@ -338,4 +345,79 @@ class AvaliacaoIntegrationTest {
         assertTrue(notificacoesDaSubmissao.stream()
                 .anyMatch(n -> n.getMensagem().contains("está disponível")));
     }
+
+
+    @Test
+    void avaliaComTodosOsModelosECompoeResultadoFinal() throws Exception {
+        ModeloLlm adicional = modelos.save(new ModeloLlm(
+                "modelo-adicional",
+                "https://api.adicional.com/v1",
+                criptografia.criptografar("chave-adicional")));
+
+        atividade.adicionarModeloAdicional(adicional);
+        atividades.save(atividade);
+
+        when(clienteLlm.avaliar(any(), anyString()))
+                .thenReturn(new RespostaLlm(
+                        8.0,
+                        "Primeira avaliação.",
+                        List.of("Evidência A")))
+                .thenReturn(new RespostaLlm(
+                        6.0,
+                        "Segunda avaliação.",
+                        List.of("Evidência B")));
+
+        Submissao submissao = submeterEAguardarFim();
+
+        assertEquals(StatusSubmissao.CONCLUIDA, submissao.getStatus());
+
+        List<ResultadoModelo> resultados = resultadosModelo
+                .findBySubmissaoIdOrderByDataHoraAsc(submissao.getId());
+
+        assertEquals(2, resultados.size());
+        assertTrue(resultados.stream().allMatch(ResultadoModelo::isSucesso));
+        assertTrue(resultados.stream().anyMatch(r -> r.getNomeModelo().equals("grok-3")));
+        assertTrue(resultados.stream().anyMatch(r -> r.getNomeModelo().equals("modelo-adicional")));
+
+        Avaliacao avaliacao = avaliacoes
+                .findBySubmissaoId(submissao.getId())
+                .orElseThrow();
+
+        assertEquals(7.0, avaliacao.getNota());
+        assertTrue(avaliacao.getJustificativa().contains("Primeira avaliação."));
+        assertTrue(avaliacao.getJustificativa().contains("Segunda avaliação."));
+    }
+
+    @Test
+    void falhaDeUmModeloImpedeAvaliacaoFinalMesmoComOutroSucesso() throws Exception {
+        ModeloLlm adicional = modelos.save(new ModeloLlm(
+                "modelo-adicional",
+                "https://api.adicional.com/v1",
+                criptografia.criptografar("chave-adicional")));
+
+        atividade.adicionarModeloAdicional(adicional);
+        atividades.save(atividade);
+
+        when(clienteLlm.avaliar(any(), anyString()))
+                .thenReturn(new RespostaLlm(
+                        9.0,
+                        "Primeira avaliação concluída.",
+                        List.of("Evidência A")))
+                .thenThrow(new FalhaLlmException("Falha no segundo modelo."));
+
+        Submissao submissao = submeterEAguardarFim();
+
+        assertEquals(StatusSubmissao.FALHA, submissao.getStatus());
+        assertTrue(avaliacoes.findBySubmissaoId(submissao.getId()).isEmpty());
+
+        List<ResultadoModelo> resultados = resultadosModelo
+                .findBySubmissaoIdOrderByDataHoraAsc(submissao.getId());
+
+        assertEquals(2, resultados.size());
+        assertEquals(1, resultados.stream().filter(ResultadoModelo::isSucesso).count());
+        assertEquals(1, resultados.stream().filter(r -> !r.isSucesso()).count());
+        assertTrue(resultados.stream()
+                .anyMatch(r -> "Falha no segundo modelo.".equals(r.getErro())));
+    }
+
 }
