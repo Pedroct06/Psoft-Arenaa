@@ -43,6 +43,7 @@ public class Atividade {
 
     public void encerrar() { status = StatusAtividade.CONCLUIDA; }
     public boolean isAberta() { return status == StatusAtividade.ABERTA; }
+    public boolean isConcluida() { return status == StatusAtividade.CONCLUIDA; }
     public Long getId() { return id; }
     public String getTitulo() { return titulo; }
     public String getDescricao() { return descricao; }

@@ -1,3 +1,4 @@
+
 package com.psoft.arena.submissao;
 
 import com.psoft.arena.model.HistoricoSubmissao;
@@ -6,12 +7,14 @@ import com.psoft.arena.model.Submissao;
 import com.psoft.arena.repository.HistoricoSubmissaoRepository;
 import com.psoft.arena.repository.SubmissaoRepository;
 import com.psoft.arena.service.AcompanhamentoSubmissaoService;
+import com.psoft.arena.service.ResultadoAvaliacaoDisponivelEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -30,6 +33,9 @@ class AcompanhamentoSubmissaoServiceTest {
     @Mock
     HistoricoSubmissaoRepository historicoRepository;
 
+    @Mock
+    ApplicationEventPublisher eventPublisher;
+
     @InjectMocks
     AcompanhamentoSubmissaoService service;
 
@@ -43,6 +49,7 @@ class AcompanhamentoSubmissaoServiceTest {
                 1,
                 "public class Solucao {}"
         );
+
         ReflectionTestUtils.setField(submissao, "id", 100L);
     }
 
@@ -63,6 +70,7 @@ class AcompanhamentoSubmissaoServiceTest {
         assertEquals(StatusSubmissao.EM_FILA, submissao.getStatus());
         verify(submissaoRepository).save(submissao);
         verify(historicoRepository).save(any(HistoricoSubmissao.class));
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -77,6 +85,21 @@ class AcompanhamentoSubmissaoServiceTest {
 
         verify(submissaoRepository, never()).save(any());
         verify(historicoRepository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void publicaEventoQuandoSubmissaoEConcluida() {
+        when(submissaoRepository.findById(100L))
+                .thenReturn(Optional.of(submissao));
+
+        service.alterarStatus(100L, StatusSubmissao.EM_FILA);
+        service.alterarStatus(100L, StatusSubmissao.PROCESSANDO);
+        service.alterarStatus(100L, StatusSubmissao.CONCLUIDA);
+
+        verify(eventPublisher).publishEvent(
+                new ResultadoAvaliacaoDisponivelEvent(100L, 1L)
+        );
     }
 
     @Test
