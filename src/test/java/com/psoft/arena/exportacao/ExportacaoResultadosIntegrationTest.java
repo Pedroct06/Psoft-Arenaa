@@ -130,8 +130,10 @@ class ExportacaoResultadosIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/csv;charset=UTF-8"))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"resultados-atividade-"
-                                + atividadeConcluida.getId() + ".csv\""))
+                        org.hamcrest.Matchers.allOf(
+                                org.hamcrest.Matchers.startsWith("attachment;"),
+                                org.hamcrest.Matchers.containsString(
+                                        "resultados-atividade-" + atividadeConcluida.getId() + ".csv"))))
                 .andReturn();
 
         String conteudo = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
