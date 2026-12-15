@@ -81,13 +81,6 @@ public class Submissao {
         definirEstado(proximo);
     }
 
-    public boolean resultadoDisponivel() {
-        if (estado == null) {
-            restaurarEstado();
-        }
-        return estado.resultadoDisponivel();
-    }
-
     private void definirEstado(EstadoSubmissao novoEstado) {
         Objects.requireNonNull(novoEstado, "O estado não pode ser nulo.");
 

@@ -21,40 +21,27 @@ public class ProcessarSubmissaoService {
     }
 
     public void processar(Long submissaoId) {
-        executar(submissaoId, false);
-    }
-
-    public void processarReprocessamento(Long submissaoId) {
-        executar(submissaoId, true);
-    }
-
-    
-    private void executar(Long submissaoId, boolean reprocessamento) {
         try {
-            mudarStatus(submissaoId, StatusSubmissao.PROCESSANDO, reprocessamento);
+            acompanhamentoService.alterarStatus(
+                    submissaoId,
+                    StatusSubmissao.PROCESSANDO
+            );
 
             avaliacaoService.avaliar(submissaoId);
 
             acompanhamentoService.alterarStatus(
                     submissaoId,
-                    StatusSubmissao.CONCLUIDA);
+                    StatusSubmissao.CONCLUIDA
+            );
         } catch (RuntimeException ex) {
             log.warn("Falha ao processar a submissão {}: {}", submissaoId, ex.getMessage());
-
             try {
-                mudarStatus(submissaoId, StatusSubmissao.FALHA, reprocessamento);
-            } catch (RuntimeException erroAoRegistrar) {
-                log.error("Não foi possível registrar a falha da submissão {}: {}",
-                        submissaoId, erroAoRegistrar.getMessage());
+                acompanhamentoService.alterarStatus(
+                        submissaoId,
+                        StatusSubmissao.FALHA
+                );
+            } catch (RuntimeException ignored) {
             }
-        }
-    }
-
-    private void mudarStatus(Long submissaoId, StatusSubmissao status, boolean reprocessamento) {
-        if (reprocessamento) {
-            acompanhamentoService.alterarStatusReprocessamento(submissaoId, status);
-        } else {
-            acompanhamentoService.alterarStatus(submissaoId, status);
         }
     }
 }
