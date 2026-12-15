@@ -1,29 +1,22 @@
+
 package com.psoft.arena.repository;
 
 import com.psoft.arena.model.StatusSubmissao;
 import com.psoft.arena.model.Submissao;
-import jakarta.persistence.LockModeType;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.repository.query.Param;
-import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
+
 public interface SubmissaoRepository extends JpaRepository<Submissao, Long> {
 
-    int countByEstudanteIdAndAtividadeId(Long estudanteId, Long atividadeId);
-
-    List<Submissao> findByEstudanteIdAndAtividadeIdOrderByVersaoAsc(Long estudanteId, Long atividadeId);
-
-    List<Submissao> findByAtividadeIdOrderByVersaoAsc(Long atividadeId);
-
-    Optional<Submissao> findByIdAndEstudanteIdAndAtividadeId(Long id, Long estudanteId, Long atividadeId);
-
-    List<Submissao> findByStatus(StatusSubmissao status);
-
-    // US13: histórico do estudante, da mais recente para a mais antiga
+    // US13: histórico do estudante
     List<Submissao> findByEstudanteIdOrderByDataHoraSubmissaoDescIdDesc(Long estudanteId);
 
     List<Submissao> findByEstudanteIdAndAtividadeIdOrderByDataHoraSubmissaoDescIdDesc(
@@ -38,6 +31,17 @@ public interface SubmissaoRepository extends JpaRepository<Submissao, Long> {
             Long atividadeId, StatusSubmissao status);
 
     Optional<Submissao> findByIdAndAtividadeId(Long id, Long atividadeId);
+
+    // Métodos existentes na main
+    int countByEstudanteIdAndAtividadeId(Long estudanteId, Long atividadeId);
+
+    List<Submissao> findByEstudanteIdAndAtividadeIdOrderByVersaoAsc(
+            Long estudanteId, Long atividadeId);
+
+    Optional<Submissao> findByIdAndEstudanteIdAndAtividadeId(
+            Long id, Long estudanteId, Long atividadeId);
+
+    List<Submissao> findByStatus(StatusSubmissao status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Submissao s WHERE s.id = :id AND s.atividadeId = :atividadeId")

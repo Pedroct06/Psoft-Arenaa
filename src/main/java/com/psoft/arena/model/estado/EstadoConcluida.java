@@ -8,9 +8,4 @@ public class EstadoConcluida implements EstadoSubmissao {
     public StatusSubmissao status() {
         return StatusSubmissao.CONCLUIDA;
     }
-
-    @Override
-    public boolean resultadoDisponivel() {
-        return true;
-    }
 }

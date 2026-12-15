@@ -8,9 +8,4 @@ public class EstadoFalha implements EstadoSubmissao {
     public StatusSubmissao status() {
         return StatusSubmissao.FALHA;
     }
-
-    @Override
-    public EstadoSubmissao enfileirar() {
-        return new EstadoEmFila();
-    }
 }
