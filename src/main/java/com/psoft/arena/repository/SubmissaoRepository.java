@@ -44,6 +44,8 @@ public interface SubmissaoRepository extends JpaRepository<Submissao, Long> {
 
     Optional<Submissao> findByIdAndAtividadeId(Long id, Long atividadeId);
 
+    List<Submissao> findByAtividadeIdInOrderByVersaoAsc(Collection<Long> atividadeIds);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Submissao s WHERE s.id = :id AND s.atividadeId = :atividadeId")
     Optional<Submissao> buscarParaReprocessamento(
