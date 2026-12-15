@@ -8,7 +8,6 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -40,11 +39,10 @@ public interface SubmissaoRepository extends JpaRepository<Submissao, Long> {
 
     Optional<Submissao> findByIdAndAtividadeId(Long id, Long atividadeId);
 
-    List<Submissao> findByAtividadeIdInOrderByVersaoAsc(Collection<Long> atividadeIds);
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Submissao s WHERE s.id = :id AND s.atividadeId = :atividadeId")
     Optional<Submissao> buscarParaReprocessamento(
             @Param("id") Long id,
-            @Param("atividadeId") Long atividadeId);
+            @Param("atividadeId") Long atividadeId
+    );
 }
