@@ -24,4 +24,7 @@ public interface AtividadeRepository extends JpaRepository<Atividade, Long> {
     @EntityGraph(attributePaths = {"turma", "turma.estudantes"})
     Optional<Atividade> findComTurmaEEstudantesById(Long id);
 
+    // US20: busca todas as atividades da turma ordenadas por prazo e identificador
+    List<Atividade> findByTurmaIdOrderByPrazoSubmissaoAscIdAsc(Long turmaId);
+
 }
