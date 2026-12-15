@@ -124,27 +124,45 @@ class ExportacaoResultadosIntegrationTest {
     }
 
     @Test
-    void exportaCsvDaAtividadeConcluida() throws Exception {
+    void exportaCsvDaAtividadeComBom() throws Exception {
         MvcResult result = mvc.perform(get("/atividades/" + atividadeConcluida.getId() + "/resultados/exportar")
                 .param("professor", "Prof"))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/csv;charset=UTF-8"))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"resultados-atividade-" + atividadeConcluida.getId() + ".csv\""))
+                        "attachment; filename=\"resultados-atividade-"
+                                + atividadeConcluida.getId() + ".csv\""))
                 .andReturn();
 
         String conteudo = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
-        String[] linhas = conteudo.split("\n");
+        assertTrue(conteudo.startsWith("\uFEFF"));
 
+        String[] linhas = conteudo.substring(1).split("\n");
         assertEquals(3, linhas.length);
-        assertEquals("estudante,matricula,atividade,quantidade_submissoes,ultima_submissao,status,nota", linhas[0]);
+        assertEquals("estudante,matricula,atividade,quantidade_submissoes,ultima_submissao,status,nota",
+                linhas[0]);
         assertTrue(linhas[1].startsWith("Ana," + ana.getMatricula() + ",Atividade 01,1,"));
         assertTrue(linhas[1].endsWith(",CONCLUIDA,8.50"));
         assertEquals("Bia," + bia.getMatricula() + ",Atividade 01,0,,SEM_SUBMISSAO,", linhas[2]);
     }
 
     @Test
-    void exportaCsvDaTurmaApenasComAtividadesConcluidas() throws Exception {
+    void exportaCsvDaAtividadeAbertaComSucesso() throws Exception {
+        MvcResult result = mvc.perform(get("/atividades/" + atividadeAberta.getId() + "/resultados/exportar")
+                .param("professor", "Prof"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String conteudo = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String[] linhas = conteudo.substring(1).split("\n");
+
+        assertEquals(3, linhas.length);
+        assertEquals("Ana," + ana.getMatricula() + ",Atividade 02,0,,SEM_SUBMISSAO,", linhas[1]);
+        assertEquals("Bia," + bia.getMatricula() + ",Atividade 02,0,,SEM_SUBMISSAO,", linhas[2]);
+    }
+
+    @Test
+    void exportaCsvDaTurmaComTodasAsAtividades() throws Exception {
         MvcResult result = mvc.perform(get("/turmas/" + turma.getCodigo() + "/resultados/exportar")
                 .param("professor", "Prof"))
                 .andExpect(status().isOk())
@@ -152,19 +170,37 @@ class ExportacaoResultadosIntegrationTest {
                 .andReturn();
 
         String conteudo = result.getResponse().getContentAsString(StandardCharsets.UTF_8);
-        String[] linhas = conteudo.split("\n");
+        String[] linhas = conteudo.substring(1).split("\n");
 
-        assertEquals(3, linhas.length);
+        assertEquals(5, linhas.length);
         assertTrue(conteudo.contains("Atividade 01"));
-        assertTrue(!conteudo.contains("Atividade 02"));
+        assertTrue(conteudo.contains("Atividade 02"));
     }
 
     @Test
-    void rejeitaAtividadeAbertaEProfessorNaoResponsavel() throws Exception {
-        mvc.perform(get("/atividades/" + atividadeAberta.getId() + "/resultados/exportar")
-                .param("professor", "Prof"))
-                .andExpect(status().isConflict());
+    void retornaBadRequestQuandoProfessorEmBranco() throws Exception {
+        mvc.perform(get("/atividades/" + atividadeConcluida.getId() + "/resultados/exportar")
+                .param("professor", " "))
+                .andExpect(status().isBadRequest());
 
+        mvc.perform(get("/turmas/" + turma.getCodigo() + "/resultados/exportar")
+                .param("professor", ""))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void retornaNotFoundQuandoAtividadeOuTurmaInexistente() throws Exception {
+        mvc.perform(get("/atividades/999999/resultados/exportar")
+                .param("professor", "Prof"))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(get("/turmas/TURMA-INEXISTENTE/resultados/exportar")
+                .param("professor", "Prof"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void retornaForbiddenQuandoProfessorNaoResponsavel() throws Exception {
         mvc.perform(get("/atividades/" + atividadeConcluida.getId() + "/resultados/exportar")
                 .param("professor", "Outro"))
                 .andExpect(status().isForbidden());

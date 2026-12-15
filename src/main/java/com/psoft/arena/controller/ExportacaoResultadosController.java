@@ -28,12 +28,11 @@ public class ExportacaoResultadosController {
         this.service = service;
     }
 
-    @Operation(summary = "Exportar resultados de uma atividade em CSV", description = "Gera um arquivo CSV contendo estudante, matrícula, atividade, quantidade de submissões, última submissão, status e nota.", responses = {
+    @Operation(summary = "Exportar resultados de uma atividade em CSV", description = "Gera um arquivo CSV (UTF-8 com BOM) contendo estudante, matrícula, atividade, quantidade de submissões, última submissão, status e nota.", responses = {
             @ApiResponse(responseCode = "200", description = "Arquivo CSV gerado com sucesso."),
             @ApiResponse(responseCode = "400", description = "Professor ausente ou identificador inválido.", content = @Content),
             @ApiResponse(responseCode = "403", description = "Professor não responsável pela turma.", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Atividade não encontrada.", content = @Content),
-            @ApiResponse(responseCode = "409", description = "A atividade ainda não foi concluída.", content = @Content)
+            @ApiResponse(responseCode = "404", description = "Atividade não encontrada.", content = @Content)
     })
     @GetMapping(value = "/atividades/{atividadeId}/resultados/exportar", produces = "text/csv")
     public ResponseEntity<byte[]> exportarResultadosAtividade(
@@ -44,12 +43,11 @@ public class ExportacaoResultadosController {
         return montarRespostaCsv(csv, "resultados-atividade-" + atividadeId + ".csv");
     }
 
-    @Operation(summary = "Exportar resultados de uma turma em CSV", description = "Gera um arquivo CSV consolidando os resultados de todas as atividades concluídas da turma.", responses = {
+    @Operation(summary = "Exportar resultados de uma turma em CSV", description = "Gera um arquivo CSV (UTF-8 com BOM) consolidando os resultados de todas as atividades da turma.", responses = {
             @ApiResponse(responseCode = "200", description = "Arquivo CSV gerado com sucesso."),
             @ApiResponse(responseCode = "400", description = "Professor ausente ou código inválido.", content = @Content),
             @ApiResponse(responseCode = "403", description = "Professor não responsável pela turma.", content = @Content),
-            @ApiResponse(responseCode = "404", description = "Turma não encontrada.", content = @Content),
-            @ApiResponse(responseCode = "409", description = "A turma não possui atividades concluídas.", content = @Content)
+            @ApiResponse(responseCode = "404", description = "Turma não encontrada.", content = @Content)
     })
     @GetMapping(value = "/turmas/{codigo}/resultados/exportar", produces = "text/csv")
     public ResponseEntity<byte[]> exportarResultadosTurma(

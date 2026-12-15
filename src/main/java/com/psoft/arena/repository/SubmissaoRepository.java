@@ -14,37 +14,37 @@ import java.util.Optional;
 
 public interface SubmissaoRepository extends JpaRepository<Submissao, Long> {
 
-        int countByEstudanteIdAndAtividadeId(Long estudanteId, Long atividadeId);
+    int countByEstudanteIdAndAtividadeId(Long estudanteId, Long atividadeId);
 
-        List<Submissao> findByEstudanteIdAndAtividadeIdOrderByVersaoAsc(Long estudanteId, Long atividadeId);
+    List<Submissao> findByEstudanteIdAndAtividadeIdOrderByVersaoAsc(Long estudanteId, Long atividadeId);
 
-        List<Submissao> findByAtividadeIdOrderByVersaoAsc(Long atividadeId);
+    List<Submissao> findByAtividadeIdOrderByVersaoAsc(Long atividadeId);
 
-        Optional<Submissao> findByIdAndEstudanteIdAndAtividadeId(Long id, Long estudanteId, Long atividadeId);
+    Optional<Submissao> findByIdAndEstudanteIdAndAtividadeId(Long id, Long estudanteId, Long atividadeId);
 
-        List<Submissao> findByStatus(StatusSubmissao status);
+    List<Submissao> findByStatus(StatusSubmissao status);
 
-        // US13: histórico do estudante, da mais recente para a mais antiga
-        List<Submissao> findByEstudanteIdOrderByDataHoraSubmissaoDescIdDesc(Long estudanteId);
+    // US13: histórico do estudante, da mais recente para a mais antiga
+    List<Submissao> findByEstudanteIdOrderByDataHoraSubmissaoDescIdDesc(Long estudanteId);
 
-        List<Submissao> findByEstudanteIdAndAtividadeIdOrderByDataHoraSubmissaoDescIdDesc(
-                        Long estudanteId, Long atividadeId);
+    List<Submissao> findByEstudanteIdAndAtividadeIdOrderByDataHoraSubmissaoDescIdDesc(
+            Long estudanteId, Long atividadeId);
 
-        Optional<Submissao> findByIdAndEstudanteId(Long id, Long estudanteId);
+    Optional<Submissao> findByIdAndEstudanteId(Long id, Long estudanteId);
 
-        // US14: submissões de uma atividade, vistas pelo professor
-        List<Submissao> findByAtividadeIdOrderByDataHoraSubmissaoDescIdDesc(Long atividadeId);
+    // US14: submissões de uma atividade, vistas pelo professor
+    List<Submissao> findByAtividadeIdOrderByDataHoraSubmissaoDescIdDesc(Long atividadeId);
 
-        List<Submissao> findByAtividadeIdAndStatusOrderByDataHoraSubmissaoDescIdDesc(
-                        Long atividadeId, StatusSubmissao status);
+    List<Submissao> findByAtividadeIdAndStatusOrderByDataHoraSubmissaoDescIdDesc(
+            Long atividadeId, StatusSubmissao status);
 
-        Optional<Submissao> findByIdAndAtividadeId(Long id, Long atividadeId);
+    Optional<Submissao> findByIdAndAtividadeId(Long id, Long atividadeId);
 
-        List<Submissao> findByAtividadeIdInOrderByVersaoAsc(Collection<Long> atividadeIds);
+    List<Submissao> findByAtividadeIdInOrderByVersaoAsc(Collection<Long> atividadeIds);
 
-        @Lock(LockModeType.PESSIMISTIC_WRITE)
-        @Query("SELECT s FROM Submissao s WHERE s.id = :id AND s.atividadeId = :atividadeId")
-        Optional<Submissao> buscarParaReprocessamento(
-                        @Param("id") Long id,
-                        @Param("atividadeId") Long atividadeId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM Submissao s WHERE s.id = :id AND s.atividadeId = :atividadeId")
+    Optional<Submissao> buscarParaReprocessamento(
+            @Param("id") Long id,
+            @Param("atividadeId") Long atividadeId);
 }

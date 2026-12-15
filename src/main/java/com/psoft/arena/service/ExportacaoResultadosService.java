@@ -1,13 +1,10 @@
 package com.psoft.arena.service;
 
-import com.psoft.arena.dto.LinhaResultadoCsvDTO;
 import com.psoft.arena.exception.AcessoNegadoException;
-import com.psoft.arena.exception.ConflitoException;
 import com.psoft.arena.exception.RecursoNaoEncontradoException;
 import com.psoft.arena.model.Atividade;
 import com.psoft.arena.model.Avaliacao;
 import com.psoft.arena.model.Estudante;
-import com.psoft.arena.model.StatusAtividade;
 import com.psoft.arena.model.Submissao;
 import com.psoft.arena.model.Turma;
 import com.psoft.arena.repository.AtividadeRepository;
@@ -19,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,8 +28,8 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class ExportacaoResultadosService {
 
+    private static final String UTF8_BOM = "\uFEFF";
     private static final String CABECALHO_CSV = "estudante,matricula,atividade,quantidade_submissoes,ultima_submissao,status,nota";
-    private static final String STATUS_SEM_SUBMISSAO = "SEM_SUBMISSAO";
     private static final DateTimeFormatter FORMATO_DATA_HORA = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
     private final AtividadeRepository atividadeRepository;
@@ -65,16 +61,11 @@ public class ExportacaoResultadosService {
                     "O professor não é responsável pela turma desta atividade.");
         }
 
-        if (!atividade.isConcluida()) {
-            throw new ConflitoException(
-                    "Somente atividades concluídas podem ter seus resultados exportados.");
-        }
-
-        List<Estudante> estudantesOrdenados = ordenarEstudantes(turma);
-        List<LinhaResultadoCsvDTO> linhas = gerarLinhasParaAtividades(
+        List<Estudante> estudantesOrdenados = ResumoEstudanteAtividade.ordenarEstudantesDaTurma(turma);
+        List<ResumoEstudanteAtividade> resumos = gerarResumosParaAtividades(
                 estudantesOrdenados, List.of(atividade));
 
-        return formatarCsv(linhas);
+        return formatarCsv(resumos);
     }
 
     public String exportarPorTurma(String codigoTurma, String professor) {
@@ -90,20 +81,14 @@ public class ExportacaoResultadosService {
                     "O professor não é responsável por esta turma.");
         }
 
-        List<Atividade> atividadesConcluidas = atividadeRepository
-                .findByTurmaIdAndStatusOrderByPrazoSubmissaoAscIdAsc(
-                        turma.getId(), StatusAtividade.CONCLUIDA);
+        List<Atividade> atividadesDaTurma = atividadeRepository
+                .findByTurmaIdOrderByPrazoSubmissaoAscIdAsc(turma.getId());
 
-        if (atividadesConcluidas.isEmpty()) {
-            throw new ConflitoException(
-                    "A turma não possui atividades concluídas para exportação.");
-        }
+        List<Estudante> estudantesOrdenados = ResumoEstudanteAtividade.ordenarEstudantesDaTurma(turma);
+        List<ResumoEstudanteAtividade> resumos = gerarResumosParaAtividades(
+                estudantesOrdenados, atividadesDaTurma);
 
-        List<Estudante> estudantesOrdenados = ordenarEstudantes(turma);
-        List<LinhaResultadoCsvDTO> linhas = gerarLinhasParaAtividades(
-                estudantesOrdenados, atividadesConcluidas);
-
-        return formatarCsv(linhas);
+        return formatarCsv(resumos);
     }
 
     private void validarProfessorInformado(String professor) {
@@ -112,15 +97,12 @@ public class ExportacaoResultadosService {
         }
     }
 
-    private List<Estudante> ordenarEstudantes(Turma turma) {
-        return turma.getEstudantes().stream()
-                .sorted(Comparator.comparing(Estudante::getNome, String.CASE_INSENSITIVE_ORDER)
-                        .thenComparing(Estudante::getMatricula))
-                .toList();
-    }
-
-    private List<LinhaResultadoCsvDTO> gerarLinhasParaAtividades(
+    private List<ResumoEstudanteAtividade> gerarResumosParaAtividades(
             List<Estudante> estudantes, List<Atividade> atividades) {
+
+        if (atividades.isEmpty() || estudantes.isEmpty()) {
+            return List.of();
+        }
 
         Set<Long> idsEstudantes = estudantes.stream()
                 .map(Estudante::getId)
@@ -143,7 +125,7 @@ public class ExportacaoResultadosService {
                         Submissao::getAtividadeId,
                         Collectors.groupingBy(Submissao::getEstudanteId)));
 
-        List<LinhaResultadoCsvDTO> linhas = new ArrayList<>();
+        List<ResumoEstudanteAtividade> resumos = new ArrayList<>();
 
         for (Atividade atividade : atividades) {
             Map<Long, List<Submissao>> porEstudante = submissoesPorAtividadeEEstudante
@@ -151,11 +133,12 @@ public class ExportacaoResultadosService {
 
             for (Estudante estudante : estudantes) {
                 List<Submissao> subs = porEstudante.getOrDefault(estudante.getId(), List.of());
-                linhas.add(montarLinha(estudante, atividade, subs, avaliacoesPorSubmissao));
+                resumos.add(ResumoEstudanteAtividade.calcular(
+                        estudante, atividade, subs, avaliacoesPorSubmissao));
             }
         }
 
-        return linhas;
+        return resumos;
     }
 
     private Map<Long, Avaliacao> mapearAvaliacoes(List<Submissao> submissoes) {
@@ -171,59 +154,21 @@ public class ExportacaoResultadosService {
                 .collect(Collectors.toMap(Avaliacao::getSubmissaoId, Function.identity()));
     }
 
-    private LinhaResultadoCsvDTO montarLinha(
-            Estudante estudante,
-            Atividade atividade,
-            List<Submissao> submissoes,
-            Map<Long, Avaliacao> avaliacoesPorSubmissao) {
-
-        if (submissoes.isEmpty()) {
-            return new LinhaResultadoCsvDTO(
-                    estudante.getNome(),
-                    estudante.getMatricula(),
-                    atividade.getTitulo(),
-                    0,
-                    null,
-                    STATUS_SEM_SUBMISSAO,
-                    null);
-        }
-
-        Submissao ultimaSubmissao = submissoes.stream()
-                .max(Comparator.comparingInt(Submissao::getVersao))
-                .orElseThrow();
-
-        Submissao ultimaAvaliada = submissoes.stream()
-                .filter(s -> s.resultadoDisponivel() && avaliacoesPorSubmissao.containsKey(s.getId()))
-                .max(Comparator.comparingInt(Submissao::getVersao))
-                .orElse(null);
-
-        Double nota = ultimaAvaliada != null
-                ? avaliacoesPorSubmissao.get(ultimaAvaliada.getId()).getNota()
-                : null;
-
-        return new LinhaResultadoCsvDTO(
-                estudante.getNome(),
-                estudante.getMatricula(),
-                atividade.getTitulo(),
-                submissoes.size(),
-                ultimaSubmissao.getDataHoraSubmissao(),
-                ultimaSubmissao.getStatus().name(),
-                nota);
-    }
-
-    private String formatarCsv(List<LinhaResultadoCsvDTO> linhas) {
+    private String formatarCsv(List<ResumoEstudanteAtividade> resumos) {
         StringBuilder sb = new StringBuilder();
-        sb.append(CABECALHO_CSV).append("\n");
+        sb.append(UTF8_BOM).append(CABECALHO_CSV).append("\n");
 
-        for (LinhaResultadoCsvDTO linha : linhas) {
-            sb.append(escaparCsv(linha.estudante())).append(",")
-                    .append(escaparCsv(linha.matricula())).append(",")
-                    .append(escaparCsv(linha.atividade())).append(",")
-                    .append(linha.quantidadeSubmissoes()).append(",")
-                    .append(linha.ultimaSubmissao() == null ? "" : linha.ultimaSubmissao().format(FORMATO_DATA_HORA))
+        for (ResumoEstudanteAtividade resumo : resumos) {
+            sb.append(escaparCsv(resumo.estudante().getNome())).append(",")
+                    .append(escaparCsv(resumo.estudante().getMatricula())).append(",")
+                    .append(escaparCsv(resumo.atividade().getTitulo())).append(",")
+                    .append(resumo.quantidadeSubmissoes()).append(",")
+                    .append(resumo.ultimaSubmissao() == null ? ""
+                            : resumo.ultimaSubmissao().format(FORMATO_DATA_HORA))
                     .append(",")
-                    .append(escaparCsv(linha.status())).append(",")
-                    .append(linha.nota() == null ? "" : String.format(Locale.US, "%.2f", linha.nota()))
+                    .append(escaparCsv(resumo.status())).append(",")
+                    .append(resumo.nota() == null ? ""
+                            : String.format(Locale.US, "%.2f", resumo.nota()))
                     .append("\n");
         }
 
@@ -234,11 +179,27 @@ public class ExportacaoResultadosService {
         if (valor == null) {
             return "";
         }
-        boolean precisaAspas = valor.contains(",") || valor.contains("\"")
-                || valor.contains("\n") || valor.contains("\r");
+
+        String sanitizado = protegerContraInjecaoFormula(valor);
+
+        boolean precisaAspas = sanitizado.contains(",") || sanitizado.contains("\"")
+                || sanitizado.contains("\n") || sanitizado.contains("\r");
         if (!precisaAspas) {
+            return sanitizado;
+        }
+        return "\"" + sanitizado.replace("\"", "\"\"") + "\"";
+    }
+
+    private String protegerContraInjecaoFormula(String valor) {
+        String semEspacosEsquerda = valor.stripLeading();
+        if (semEspacosEsquerda.isEmpty()) {
             return valor;
         }
-        return "\"" + valor.replace("\"", "\"\"") + "\"";
+        char primeiroCaractere = semEspacosEsquerda.charAt(0);
+        if (primeiroCaractere == '=' || primeiroCaractere == '+'
+                || primeiroCaractere == '-' || primeiroCaractere == '@') {
+            return "'" + valor;
+        }
+        return valor;
     }
 }

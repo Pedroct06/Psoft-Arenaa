@@ -1,7 +1,6 @@
 package com.psoft.arena.exportacao;
 
 import com.psoft.arena.exception.AcessoNegadoException;
-import com.psoft.arena.exception.ConflitoException;
 import com.psoft.arena.exception.RecursoNaoEncontradoException;
 import com.psoft.arena.model.Atividade;
 import com.psoft.arena.model.Avaliacao;
@@ -10,7 +9,6 @@ import com.psoft.arena.model.Estrategia;
 import com.psoft.arena.model.Estudante;
 import com.psoft.arena.model.Problema;
 import com.psoft.arena.model.ResultadoModelo;
-import com.psoft.arena.model.StatusAtividade;
 import com.psoft.arena.model.StatusSubmissao;
 import com.psoft.arena.model.Submissao;
 import com.psoft.arena.model.TipoEstrategia;
@@ -60,8 +58,8 @@ class ExportacaoResultadosServiceTest {
     private Turma turma;
     private Estudante ana;
     private Estudante bia;
-    private Atividade atividade1;
-    private Atividade atividade2;
+    private Atividade atividadeConcluida;
+    private Atividade atividadeAberta;
 
     @BeforeEach
     void preparar() {
@@ -73,8 +71,8 @@ class ExportacaoResultadosServiceTest {
         turma.adicionarEstudante(ana);
         turma.adicionarEstudante(bia);
 
-        atividade1 = criarAtividade(10L, "Atividade 1", turma, true);
-        atividade2 = criarAtividade(20L, "Atividade 2", turma, true);
+        atividadeConcluida = criarAtividade(10L, "Atividade 1", turma, true);
+        atividadeAberta = criarAtividade(20L, "Atividade 2", turma, false);
     }
 
     private Estudante criarEstudante(Long id, String nome, String matricula, String email) {
@@ -123,19 +121,20 @@ class ExportacaoResultadosServiceTest {
     }
 
     @Test
-    void exportaCsvPorAtividadeComColunasMinimasEEscapamento() {
+    void exportaCsvPorAtividadeComBomColunasMinimasEEscapamento() {
         Submissao anaV1 = criarSubmissao(101L, 1L, 10L, 1, StatusSubmissao.CONCLUIDA);
         Submissao anaV2 = criarSubmissao(102L, 1L, 10L, 2, StatusSubmissao.CONCLUIDA);
 
-        when(atividadeRepository.findComTurmaEEstudantesById(10L)).thenReturn(Optional.of(atividade1));
+        when(atividadeRepository.findComTurmaEEstudantesById(10L)).thenReturn(Optional.of(atividadeConcluida));
         when(submissaoRepository.findByAtividadeIdInOrderByVersaoAsc(List.of(10L)))
                 .thenReturn(List.of(anaV1, anaV2));
         when(avaliacaoRepository.findBySubmissaoIdIn(anyCollection()))
                 .thenReturn(List.of(criarAvaliacao(101L, 6.0), criarAvaliacao(102L, 9.25)));
 
         String csv = service.exportarPorAtividade(10L, "Prof. Dalton");
-        String[] linhas = csv.split("\n");
+        assertTrue(csv.startsWith("\uFEFF"));
 
+        String[] linhas = csv.substring(1).split("\n");
         assertEquals(3, linhas.length);
         assertEquals("estudante,matricula,atividade,quantidade_submissoes,ultima_submissao,status,nota", linhas[0]);
         assertTrue(linhas[1].startsWith("Ana Silva,2026001,Atividade 1,2,"));
@@ -144,20 +143,36 @@ class ExportacaoResultadosServiceTest {
     }
 
     @Test
-    void exportaCsvPorTurmaConsolidandoAtividadesConcluidas() {
+    void exportaAtividadeAbertaSemBloqueio() {
+        Submissao anaV1 = criarSubmissao(101L, 1L, 20L, 1, StatusSubmissao.PROCESSANDO);
+
+        when(atividadeRepository.findComTurmaEEstudantesById(20L)).thenReturn(Optional.of(atividadeAberta));
+        when(submissaoRepository.findByAtividadeIdInOrderByVersaoAsc(List.of(20L)))
+                .thenReturn(List.of(anaV1));
+
+        String csv = service.exportarPorAtividade(20L, "Prof. Dalton");
+        String[] linhas = csv.substring(1).split("\n");
+
+        assertEquals(3, linhas.length);
+        assertTrue(linhas[1].startsWith("Ana Silva,2026001,Atividade 2,1,"));
+        assertTrue(linhas[1].endsWith(",PROCESSANDO,"));
+    }
+
+    @Test
+    void exportaCsvPorTurmaIncluindoAtividadesAbertasEConcluidas() {
         Submissao anaAtiv1 = criarSubmissao(101L, 1L, 10L, 1, StatusSubmissao.CONCLUIDA);
         Submissao biaAtiv2 = criarSubmissao(102L, 2L, 20L, 1, StatusSubmissao.FALHA);
 
         when(turmaRepository.findComEstudantesByCodigo("PSOFT-01")).thenReturn(Optional.of(turma));
-        when(atividadeRepository.findByTurmaIdAndStatusOrderByPrazoSubmissaoAscIdAsc(5L, StatusAtividade.CONCLUIDA))
-                .thenReturn(List.of(atividade1, atividade2));
+        when(atividadeRepository.findByTurmaIdOrderByPrazoSubmissaoAscIdAsc(5L))
+                .thenReturn(List.of(atividadeConcluida, atividadeAberta));
         when(submissaoRepository.findByAtividadeIdInOrderByVersaoAsc(List.of(10L, 20L)))
                 .thenReturn(List.of(anaAtiv1, biaAtiv2));
         when(avaliacaoRepository.findBySubmissaoIdIn(anyCollection()))
                 .thenReturn(List.of(criarAvaliacao(101L, 8.0)));
 
         String csv = service.exportarPorTurma("PSOFT-01", "Prof. Dalton");
-        String[] linhas = csv.split("\n");
+        String[] linhas = csv.substring(1).split("\n");
 
         assertEquals(5, linhas.length);
         assertTrue(linhas[1].startsWith("Ana Silva,2026001,Atividade 1,1,"));
@@ -169,24 +184,64 @@ class ExportacaoResultadosServiceTest {
     }
 
     @Test
-    void validaErrosDeAutorizacaoEstadoERecursoInexistente() {
+    void escapaAspasInternasEPrevineInjecaoDeFormulaNoCsv() {
+        Estudante formula = criarEstudante(3L, "=SUM(1,2)", "2026003", "f@ufcg.edu.br");
+        Estudante aspas = criarEstudante(4L, "Carlos \"Cadu\" Lima", "2026004", "c@ufcg.edu.br");
+
+        Turma turmaEspecial = new Turma("Psoft", "PSOFT-02", "2026.2", "Prof. Dalton");
+        ReflectionTestUtils.setField(turmaEspecial, "id", 6L);
+        turmaEspecial.adicionarEstudante(formula);
+        turmaEspecial.adicionarEstudante(aspas);
+
+        Atividade ativFormula = criarAtividade(30L, "@Laboratorio +1", turmaEspecial, true);
+
+        when(atividadeRepository.findComTurmaEEstudantesById(30L)).thenReturn(Optional.of(ativFormula));
+        when(submissaoRepository.findByAtividadeIdInOrderByVersaoAsc(List.of(30L))).thenReturn(List.of());
+
+        String csv = service.exportarPorAtividade(30L, "Prof. Dalton");
+        String[] linhas = csv.substring(1).split("\n");
+
+        assertEquals("\"'=SUM(1,2)\",2026003,'@Laboratorio +1,0,,SEM_SUBMISSAO,", linhas[1]);
+        assertEquals("\"Carlos \"\"Cadu\"\" Lima\",2026004,'@Laboratorio +1,0,,SEM_SUBMISSAO,", linhas[2]);
+    }
+
+    @Test
+    void lancaIllegalArgumentExceptionQuandoProfessorEmBranco() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.exportarPorAtividade(10L, "   "));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.exportarPorTurma("PSOFT-01", ""));
+    }
+
+    @Test
+    void lancaRecursoNaoEncontradoQuandoAtividadeInexistente() {
         when(atividadeRepository.findComTurmaEEstudantesById(99L)).thenReturn(Optional.empty());
+
         assertThrows(RecursoNaoEncontradoException.class,
                 () -> service.exportarPorAtividade(99L, "Prof. Dalton"));
+    }
 
-        when(atividadeRepository.findComTurmaEEstudantesById(10L)).thenReturn(Optional.of(atividade1));
+    @Test
+    void lancaRecursoNaoEncontradoQuandoTurmaInexistente() {
+        when(turmaRepository.findComEstudantesByCodigo("INEXISTENTE")).thenReturn(Optional.empty());
+
+        assertThrows(RecursoNaoEncontradoException.class,
+                () -> service.exportarPorTurma("INEXISTENTE", "Prof. Dalton"));
+    }
+
+    @Test
+    void lancaAcessoNegadoQuandoProfessorNaoResponsavelPelaAtividade() {
+        when(atividadeRepository.findComTurmaEEstudantesById(10L)).thenReturn(Optional.of(atividadeConcluida));
+
         assertThrows(AcessoNegadoException.class,
                 () -> service.exportarPorAtividade(10L, "Outro Professor"));
+    }
 
-        Atividade aberta = criarAtividade(11L, "Aberta", turma, false);
-        when(atividadeRepository.findComTurmaEEstudantesById(11L)).thenReturn(Optional.of(aberta));
-        assertThrows(ConflitoException.class,
-                () -> service.exportarPorAtividade(11L, "Prof. Dalton"));
-
+    @Test
+    void lancaAcessoNegadoQuandoProfessorNaoResponsavelPelaTurma() {
         when(turmaRepository.findComEstudantesByCodigo("PSOFT-01")).thenReturn(Optional.of(turma));
-        when(atividadeRepository.findByTurmaIdAndStatusOrderByPrazoSubmissaoAscIdAsc(5L, StatusAtividade.CONCLUIDA))
-                .thenReturn(List.of());
-        assertThrows(ConflitoException.class,
-                () -> service.exportarPorTurma("PSOFT-01", "Prof. Dalton"));
+
+        assertThrows(AcessoNegadoException.class,
+                () -> service.exportarPorTurma("PSOFT-01", "Outro Professor"));
     }
 }
